@@ -46,6 +46,10 @@ All times are in seconds unless noted. Numbers are medians where the item says s
 
 Build: Relate builds with Cypher `UNWIND` batches (`MATCH` plus `CREATE` per edge). NetworkX builds from a DataFrame that's already in memory. Relate's 1M full scan needs `RELATE_EXPRESSION_MEMORY_LIMIT=8gib`.
 
+![Build and full scan time](images/sweep-build-and-scan.png)
+
+Takeaway: NetworkX builds and scans this graph roughly 4 to 10 times faster than Relate at every size. The y-axis is logarithmic, so equal bar ratios are equal steps.
+
 ### Items 1 to 4 (relate-db 1.5.0)
 
 **1. Reload from source.** Each measurement runs in a fresh process, median of 3. Relate opens the existing store. NetworkX reads the Parquet edges and rebuilds the graph.
@@ -55,12 +59,20 @@ Build: Relate builds with Cypher `UNWIND` batches (`MATCH` plus `CREATE` per edg
 | 100k / 400k | 0.306 | 1.202 |
 | 1M / 4M | 3.467 | 14.664 |
 
+![Relate reopen vs NetworkX rebuild from Parquet](images/reload-vs-rebuild.png)
+
+Takeaway: reopening an existing Relate store is about 4 times faster than rebuilding NetworkX from Parquet at both sizes.
+
 **2. Build from the same source.** Relate UNWIND reads Parquet in Python. Relate LOAD CSV reads CSV files through the CLI, chunked at 300k rows because of LOAD CSV's ~8 MiB local byte cap. NetworkX reads Parquet. Median of 3 at 100k, one run at 1M.
 
 | Size | Relate UNWIND | Relate LOAD CSV | NetworkX from Parquet |
 |---|---|---|---|
 | 100k / 400k | 8.387 | 6.582 | 1.175 |
 | 1M / 4M | 97.10 | 115.00 | 14.98 |
+
+![Build from the same source data](images/same-source-build.png)
+
+Takeaway: when both start from the same file, NetworkX builds about 6 to 7 times faster than Relate UNWIND, and LOAD CSV does not close the gap at 1M (single run).
 
 **3. Incremental writes.** Median of 3 trials on the 100k store. Relate adds each batch with WAL durability. NetworkX adds the batch in memory, then re-saves the whole graph with pickle.
 
@@ -69,6 +81,10 @@ Build: Relate builds with Cypher `UNWIND` batches (`MATCH` plus `CREATE` per edg
 | 1k edges | 0.0233 | 0.0023 | 0.2986 |
 | 10k edges | 0.1795 | 0.0234 | 0.3162 |
 | 100k edges | 1.9907 | 0.2273 | 0.4206 |
+
+![Incremental writes](images/incremental-writes.png)
+
+Takeaway: Relate is cheaper for small durable updates (1k and 10k edge batches, and especially single edges) because NetworkX has to re-save the whole graph. At 100k-edge batches NetworkX is cheaper. The NetworkX bar is the add median plus the pickle re-save median.
 
 Single-edge writes (one autocommit statement per edge, 200 samples for Relate):
 
@@ -89,6 +105,10 @@ Single-edge writes (one autocommit statement per edge, 200 samples for Relate):
 | Relate, warm in-process | 0.020 ms |
 | NetworkX, warm in-process | 0.00056 ms |
 
+![Per-call cost from a fresh process](images/agent-per-call.png)
+
+Takeaway: a one-off Relate CLI call is about 2.5 times faster than starting a fresh NetworkX process and unpickling. The warm in-process rows are sub-millisecond and on a different scale, so they appear in the table only.
+
 ## Caveats
 
 - One machine, one random graph (uniform degrees, no hubs), and a single run for the 1M build item. Real graphs with hub nodes will change traversal costs.
@@ -102,6 +122,7 @@ Single-edge writes (one autocommit statement per edge, 200 samples for Relate):
 
 - `bench.py` runs the sweep for one backend and size. It prints a `RESULT` line with timings, memory, and store size.
 - `bench_extra.py` runs items 1 to 4 (`--item prep|reload|build|incr|agent`). Each measurement that needs a fresh interpreter runs in its own subprocess.
+- `make_charts.py` regenerates the PNGs in `images/` from the files in `results/` (needs `matplotlib`).
 - `results/sweep-relate-1.5.0.jsonl` has the sweep results, one JSON object per line.
 - `results/extra-items-1-4-relate-1.5.0.jsonl` has the item 1 to 4 results.
 
