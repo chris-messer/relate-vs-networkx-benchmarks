@@ -94,7 +94,7 @@ def bar_labels(ax, bars, labels, pad=3):
                     ha="center", va="bottom", fontsize=9)
 
 
-# ---------------------------------------------------------------- a. sweep
+# ---------------------------------------------------------------- a. basic operations by graph size
 def chart_sweep():
     sizes = [(10_000, 40_000), (100_000, 400_000), (1_000_000, 4_000_000)]
     rel = [pick(sweep, backend="relate", n=n, m=m) for n, m in sizes]
@@ -127,7 +127,7 @@ def chart_sweep():
     save(fig, "sweep-build-and-scan.png")
 
 
-# ---------------------------------------------------------------- b. reload
+# ---------------------------------------------------------------- b. reopen vs rebuild
 def chart_reload():
     sizes = [(100_000, 400_000), (1_000_000, 4_000_000)]
     rows = [pick(extra, item="1_reload", n=n, m=m) for n, m in sizes]
@@ -143,16 +143,16 @@ def chart_reload():
     fig.suptitle("Reopening a Relate store vs rebuilding NetworkX from Parquet (lower is better)",
                  fontsize=12.5, y=1.0)
     fig.tight_layout(rect=(0, 0.04, 1, 0.98))
-    caption(fig, f"Source: {EXTRA} (item 1), {VERSION}.")
+    caption(fig, f"Source: {EXTRA} (reopen vs rebuild test), {VERSION}.")
     save(fig, "reload-vs-rebuild.png")
 
 
-# ---------------------------------------------------------------- c. same-source build
+# ---------------------------------------------------------------- c. build from the same source
 def chart_same_source():
     sizes = [(100_000, 400_000), (1_000_000, 4_000_000)]
     rows = [pick(extra, item="2_build_same_source", n=n, m=m) for n, m in sizes]
     fig, axes = plt.subplots(1, 2, figsize=(10, 4.8))
-    labels = ["Relate\nUNWIND", "Relate\nLOAD CSV", "NetworkX\nfrom Parquet"]
+    labels = ["Relate\nUNWIND batches", "Relate\nLOAD CSV", "NetworkX\nfrom Parquet"]
     colors = [RELATE, "#6f9fd6", NX]
     for ax, row, (n, m) in zip(axes, rows, sizes):
         vals = [row["relate_unwind_median_s"], row["relate_load_csv_median_s"],
@@ -168,7 +168,7 @@ def chart_same_source():
     fig.suptitle("Building the graph from the same source data (lower is better)",
                  fontsize=13, y=1.0)
     fig.tight_layout(rect=(0, 0.04, 1, 0.98))
-    caption(fig, f"Source: {EXTRA} (item 2), {VERSION}. The 1M result is a single run, "
+    caption(fig, f"Source: {EXTRA} (build from the same source test), {VERSION}. The 1M result is a single run, "
                  "so treat it as indicative.")
     save(fig, "same-source-build.png")
 
@@ -215,14 +215,14 @@ def chart_incremental():
     fig.suptitle("Incremental writes: Relate vs NetworkX add plus re-save (lower is better)",
                  fontsize=13, y=1.0)
     fig.tight_layout(rect=(0, 0.07, 1, 0.98))
-    caption(fig, f"Source: {EXTRA} (item 3), {VERSION}. NetworkX bar height is the sum of the "
+    caption(fig, f"Source: {EXTRA} (incremental writes test), {VERSION}. NetworkX bar height is the sum of the "
                  "add median and the pickle re-save median.\nRight panel y-axis is logarithmic; "
                  f"Relate single-edge median over {single['ops_relate']} samples, NetworkX over "
                  f"{single['nx_add_edge_plus_pickle_resave_samples']}.")
     save(fig, "incremental-writes.png")
 
 
-# ---------------------------------------------------------------- e. agent per call
+# ---------------------------------------------------------------- e. per-call cost from a fresh process
 def chart_agent():
     r = pick(extra, item="4_agent_per_call")
     items = [
@@ -250,7 +250,7 @@ def chart_agent():
                        Patch(color=GREY, label="Baseline")],
               loc="upper right")
     fig.tight_layout(rect=(0, 0.1, 1, 1))
-    caption(fig, f"Source: {EXTRA} (item 4), {VERSION}. One-hop count query on the 100k-node store.\n"
+    caption(fig, f"Source: {EXTRA} (per-call cost test), {VERSION}. One-hop count query on the 100k-node store.\n"
                  f"Warm in-process calls ({r['relate_warm_inprocess_mean_ms']:.3f} ms Relate, "
                  f"{r['networkx_warm_inprocess_mean_ms']:.5f} ms NetworkX) are sub-millisecond "
                  "and are in the README table only.")
