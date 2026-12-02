@@ -29,6 +29,46 @@ Everything here ran on one Apple arm64 laptop (64 GB RAM) with Python 3.12.7. Tr
 
 **Combined pattern:** keep the durable graph in Relate and run NetworkX on query results when you need algorithms. If Delta is the source of truth, the simpler design is usually to load from Delta into NetworkX per job. Only add a Relate store if you can update it incrementally rather than rebuilding it.
 
+For sandboxed agents that load from Delta, see the section below.
+
+## Running in an agent sandbox with Delta source data
+
+Scenario: an agent runs in a sandbox, loads tables from Delta, and runs graph operations on them.
+
+**Recommendation for this pattern: NetworkX fits better.** Relate is the better choice only if one of these holds:
+
+- The sandbox keeps state across sessions on a persistent volume, so the store is reopened rather than rebuilt.
+- The store is synced from Delta incrementally (for example with Delta change data feed) instead of rebuilt.
+- Agents query with Cypher, or the graph is exposed over MCP with `relate serve --mcp`.
+- Writes are small and frequent. The single-edge write costs in the Recommendation section apply here.
+
+Why NetworkX fits the load-then-compute pattern:
+
+- You pay the load cost once per job. Rebuilding from Parquet is quick at the sizes measured above.
+- Both backends pay the same Delta read cost, so the Delta read can dominate and shrink the gap.
+- Sandboxes are often ephemeral. If the store is not persisted, Relate has to rebuild from Delta, and its build path is about 7 times slower than NetworkX's (see the rebuild numbers above).
+- NetworkX has graph algorithms (PageRank, centrality, community detection). Relate has Cypher path queries but no algorithm library.
+- NetworkX is pure Python. Relate is a native binary.
+
+Operational notes for Relate in a sandbox:
+
+- Telemetry is on by default. Turn it off in the sandbox image with `relate telemetry off`.
+- Each store is single-process. That works for one agent, but several agents cannot share one store.
+- The whole graph must fit in memory, as noted above.
+- Full-result queries can hit the expression memory limit described above. Raise it as described there, or paginate.
+- Pin the version with `relate-db==1.5.0`. If your package index only has an older version, install the wheel from the [v1.5.0 release](https://github.com/relatedb/relate/releases/tag/v1.5.0).
+
+Before choosing, measure these in your environment:
+
+- The Delta read time for your tables, since it is shared by both backends.
+- Graph size against the sandbox memory limit.
+- Whether the agent writes back to the graph.
+- Whether sessions are one-shot or repeated.
+
+These benchmarks did not measure Delta reads.
+
+For graphs that do not fit in sandbox memory, distributed graph processing on a Spark cluster (Spark GraphFrames) is likely a better fit than either option in a sandbox.
+
 ## Results
 
 All times are in seconds unless noted. Numbers are medians where the item says so.
