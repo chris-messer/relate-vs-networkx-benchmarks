@@ -216,7 +216,7 @@ Takeaway: a one-off Relate CLI call is about 2.5 times faster than starting a fr
 ## Caveats
 
 - One machine, one random graph (uniform degrees, no hubs), and a single run for the 1M builds in the same-source test. Real graphs with hub nodes will change traversal costs.
-- The basic-operations runs used one run per cell with no warm-up, so differences under about 2x are noise. Sub-millisecond 2-hop timings differed by up to 37% between the 1.4.0 and 1.5.0 runs of that test.
+- The basic-operations runs used one run per cell with no warm-up, so differences under about 2x are noise. Sub-millisecond timings, such as the 2-hop query, are noisy. In an earlier run of the same test on relate-db 1.4.0 (results in git history, commit 60a7106, file `results.jsonl`), these timings differed from the 1.5.0 run by up to 37%, so treat them as order-of-magnitude only.
 - Parquet on local disk stands in for Delta. No Delta or network read was measured, so a real Delta source will change the restart and build numbers for both.
 - NetworkX builds in the basic-operations test start from a DataFrame already in memory. The same-source build test is the fair build comparison, since both backends start from the same file.
 - Relate's CLI has telemetry on by default. The benchmark subprocesses ran with `RELATE_TELEMETRY=off`. Run `relate telemetry off` to change your own setting.
